@@ -3,6 +3,8 @@ package ke.kyu.campusgrade.server.store;
 import ke.kyu.campusgrade.common.model.MarkKey;
 import ke.kyu.campusgrade.common.model.MarkRecord;
 
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,31 +23,68 @@ public class InMemoryMarkStore implements MarkStore {
 
     @Override
     public MarkRecord saveOrUpdate(String studentId, String unitCode, int mark) {
-        // TODO: Acquire write lock, create/update MarkRecord with Instant.now(), and store atomically.
-        throw new UnsupportedOperationException("TODO: implement InMemoryMarkStore.saveOrUpdate");
+        MarkKey key = new MarkKey(studentId, unitCode);
+        lock.writeLock().lock();
+        try {
+            MarkRecord record = new MarkRecord(studentId, unitCode, mark, false, Instant.now());
+            marks.put(key, record);
+            return record;
+        } finally {
+            lock.writeLock().unlock();
+        }
     }
 
     @Override
     public Optional<MarkRecord> findMark(MarkKey key) {
-        // TODO: Acquire read lock and return Optional.ofNullable(marks.get(key)).
-        throw new UnsupportedOperationException("TODO: implement InMemoryMarkStore.findMark");
+        lock.readLock().lock();
+        try {
+            return Optional.ofNullable(marks.get(key));
+        } finally {
+            lock.readLock().unlock();
+        }
     }
 
     @Override
     public boolean exists(MarkKey key) {
-        // TODO: Acquire read lock and check marks.containsKey(key).
-        throw new UnsupportedOperationException("TODO: implement InMemoryMarkStore.exists");
+        lock.readLock().lock();
+        try {
+            return marks.containsKey(key);
+        } finally {
+            lock.readLock().unlock();
+        }
     }
 
     @Override
     public int publishUnitMarks(String unitCode) {
-        // TODO: Acquire write lock, mark all records matching unitCode as published, and return updated count.
-        throw new UnsupportedOperationException("TODO: implement InMemoryMarkStore.publishUnitMarks");
+        Instant now = Instant.now();
+        int updated = 0;
+        lock.writeLock().lock();
+        try {
+            for (Map.Entry<MarkKey, MarkRecord> entry : marks.entrySet()) {
+                if (entry.getKey().getUnitCode().equals(unitCode)) {
+                    entry.setValue(entry.getValue().withPublished(true, now));
+                    updated++;
+                }
+            }
+            return updated;
+        } finally {
+            lock.writeLock().unlock();
+        }
     }
 
     @Override
     public List<MarkRecord> findByUnit(String unitCode) {
-        // TODO: Acquire read lock and return an immutable snapshot list of records for unitCode.
-        throw new UnsupportedOperationException("TODO: implement InMemoryMarkStore.findByUnit");
+        lock.readLock().lock();
+        try {
+            List<MarkRecord> result = new ArrayList<>();
+            for (Map.Entry<MarkKey, MarkRecord> entry : marks.entrySet()) {
+                if (entry.getKey().getUnitCode().equals(unitCode)) {
+                    result.add(entry.getValue());
+                }
+            }
+            return List.copyOf(result);
+        } finally {
+            lock.readLock().unlock();
+        }
     }
 }
