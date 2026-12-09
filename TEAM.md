@@ -1,4 +1,3 @@
-
 # KYUCampusGrade Team
 
 ## Group Information
@@ -9,13 +8,13 @@
 
 ## Members
 
-| Name | Registration Number | Role |
-|---|---|---|
-| Michael Kamau | | Team Lead / RMI Architecture |
-| Brian Mburu | | Notification / Concurrency |
-| Mark Maina| | Fault Handling |
-| Johana Kimutai  | | Testing / Performance |
-| Dennis Kimani  | | Documentation / Systems Analysis |
+| Name | Registration Number | Role | Assigned Implementation Responsibilities | Review Responsibilities |
+|---|---|---|---|---|
+| Michael Kamau | | Team Lead / RMI Architecture | `GradeServiceImpl`, `ServerBootstrap`, `RmiServiceLocator`, `MarkStore` | Client retry/fault handling & integration tests |
+| Brian Mburu | | Notification / Concurrency | `SubscriptionManager`, `AsyncNotificationService`, `ExecutorFactory` | `GradeServiceImpl` & `MarkStore` concurrency |
+| Mark Maina | | Fault Handling | `RequestDeduplicationStore`, `RetryingRemoteInvoker`, `FailureLogger`, `FaultHandler` | Subscription leases & notification isolation |
+| Johana Kimutai | | Testing / Performance | Unit tests (`server/*`), `EndToEndRmiIntegrationTest`, `LecturerClient`, `StudentClient` | Documentation & `TEST_PLAN.md` verification |
+| Dennis Kimani | | Documentation / Systems Analysis | `docs/ARCHITECTURE.md`, `CLASS_DIAGRAM.md`, `SEQUENCE_DIAGRAMS.md`, `REPORT_OUTLINE.md` | `README.md` & test evidence completeness |
 
 ## Collaboration Rules
 
