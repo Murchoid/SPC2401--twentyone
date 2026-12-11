@@ -8,7 +8,11 @@ import ke.kyu.campusgrade.remote.api.GradeService;
 import ke.kyu.campusgrade.remote.api.StudentListener;
 
 import java.rmi.RemoteException;
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 /**
  * Student-facing client logic managing mark retrieval, callback export, subscription, and shutdown.
@@ -19,32 +23,59 @@ public class StudentClient {
     private final GradeService gradeService;
     private final RetryingRemoteInvoker invoker;
     private final StudentListenerImpl listenerImpl;
+    private final Set<String> subscribedUnits = ConcurrentHashMap.newKeySet();
     private StudentListener exportedStub;
 
     public StudentClient(String studentId, GradeService gradeService, RetryingRemoteInvoker invoker) {
+        this(studentId, gradeService, invoker, null);
+    }
+
+    public StudentClient(
+            String studentId,
+            GradeService gradeService,
+            RetryingRemoteInvoker invoker,
+            Consumer<String> onNotify) {
         this.studentId = Objects.requireNonNull(studentId, "studentId must not be null");
         this.gradeService = Objects.requireNonNull(gradeService, "gradeService must not be null");
         this.invoker = Objects.requireNonNull(invoker, "invoker must not be null");
-        this.listenerImpl = new StudentListenerImpl(studentId);
+        this.listenerImpl = new StudentListenerImpl(studentId, onNotify);
     }
 
     public MarkRecord getMark(String unitCode) throws RemoteException, CampusGradeException {
-        // TODO: Use invoker.invoke("getMark", () -> gradeService.getMark(studentId, unitCode)).
-        throw new UnsupportedOperationException("TODO: implement StudentClient.getMark");
+        return invoker.invoke("getMark", () -> gradeService.getMark(studentId, unitCode));
     }
 
-    public SubscriptionRecord subscribe(String unitCode) throws RemoteException, CampusGradeException {
-        // TODO: Export listenerImpl if not yet exported, then call gradeService.subscribe(studentId, unitCode, exportedStub).
-        throw new UnsupportedOperationException("TODO: implement StudentClient.subscribe");
+    public synchronized SubscriptionRecord subscribe(String unitCode) throws RemoteException, CampusGradeException {
+        if (exportedStub == null) {
+            exportedStub = listenerImpl.export();
+        }
+        SubscriptionRecord record = invoker.invoke("subscribe",
+                () -> gradeService.subscribe(studentId, unitCode, exportedStub));
+        subscribedUnits.add(unitCode);
+        return record;
     }
 
     public void unsubscribe(String unitCode) throws RemoteException, CampusGradeException {
-        // TODO: Call gradeService.unsubscribe(studentId, unitCode) via invoker.
-        throw new UnsupportedOperationException("TODO: implement StudentClient.unsubscribe(unitCode)");
+        invoker.invoke("unsubscribe", () -> {
+            gradeService.unsubscribe(studentId, unitCode);
+            return null;
+        });
+        subscribedUnits.remove(unitCode);
     }
 
-    public void shutdown() {
-        // TODO: Unsubscribe from gradeService if needed, then unexport callback stub cleanly.
+    public List<String> getNotifiedUnits() {
+        return listenerImpl.getNotifiedUnits();
+    }
+
+    public synchronized void shutdown() {
+        for (String unitCode : List.copyOf(subscribedUnits)) {
+            try {
+                gradeService.unsubscribe(studentId, unitCode);
+            } catch (Exception ignored) {
+                // Best-effort unsubscribe during shutdown.
+            }
+            subscribedUnits.remove(unitCode);
+        }
         if (exportedStub != null) {
             listenerImpl.unexport();
             exportedStub = null;
