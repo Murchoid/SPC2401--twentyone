@@ -31,13 +31,11 @@ public class LecturerClient {
 
     public SubmissionResult submitMarkWithRequestId(String requestId, String studentId, String unitCode, int mark)
             throws RemoteException, CampusGradeException {
-        // TODO: Use invoker.invoke("submitMark", () -> gradeService.submitMark(requestId, studentId, unitCode, mark))
-        // so the same requestId is preserved across every retry attempt.
-        throw new UnsupportedOperationException("TODO: implement LecturerClient.submitMarkWithRequestId");
+        return invoker.invoke("submitMark", requestId,
+                () -> gradeService.submitMark(requestId, studentId, unitCode, mark));
     }
 
     public int publishMarks(String unitCode) throws RemoteException, CampusGradeException {
-        // TODO: Use invoker.invoke("publishMarks", () -> gradeService.publishMarks(unitCode)).
-        throw new UnsupportedOperationException("TODO: implement LecturerClient.publishMarks");
+        return invoker.invoke("publishMarks", () -> gradeService.publishMarks(unitCode));
     }
 }
